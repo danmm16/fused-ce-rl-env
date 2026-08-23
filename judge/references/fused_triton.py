@@ -121,7 +121,7 @@ if _HAS_TRITON:
         p = tl.exp(acc - lse[:, None])
         is_tgt = offs_v[None, :] == tgt[:, None]
         s = tl.where(is_tgt, p - 1.0, p) * rs[:, None]
-        tl.store(s_ptr + offs_n * stride_sn + (offs_v - v_base),
+        tl.store(s_ptr + offs_n[:, None] * stride_sn + (offs_v - v_base)[None, :],
                  s.to(s_ptr.dtype.element_ty), mask=n_mask[:, None] & v_mask[None, :])
 
 

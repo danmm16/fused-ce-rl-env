@@ -104,19 +104,46 @@ class ChildResult:
         self.monitor_peak = 0
 
 
+_SYSTEMD_OK = None
+
+
+def _systemd_run_works() -> bool:
+    """systemd-run needs a running systemd (PID 1 and its bus), which containers usually lack; probe once."""
+    global _SYSTEMD_OK
+    if _SYSTEMD_OK is None:
+        _SYSTEMD_OK = False
+        if shutil.which("systemd-run") and os.geteuid() == 0:
+            try:
+                r = subprocess.run(["systemd-run", "--scope", "--quiet", "-p", "MemoryMax=1G",
+                                    "--", "/bin/true"], capture_output=True, timeout=10)
+                _SYSTEMD_OK = r.returncode == 0
+            except Exception:
+                _SYSTEMD_OK = False
+    return _SYSTEMD_OK
+
+
+def _user_exists(name: str) -> bool:
+    try:
+        import pwd
+        pwd.getpwnam(name)
+        return True
+    except Exception:
+        return False
+
+
 def _wrap_command(cmd: list, notes: list, mem_limit: int | None, run_as: str | None) -> list:
-    """Best-effort host-RAM cgroup limit and privilege drop. Records what was actually applied."""
-    if mem_limit and shutil.which("systemd-run") and os.geteuid() == 0:
-        cmd = ["systemd-run", "--scope", "--quiet", "-p", f"MemoryMax={mem_limit}",
-               "-p", "MemorySwapMax=0", "--"] + cmd
-        notes.append("host_ram_limit: systemd-run cgroup")
-    else:
-        notes.append("host_ram_limit: NOT enforced (needs root + systemd-run)")
-    if run_as and shutil.which("setpriv") and os.geteuid() == 0:
+    """Verified best-effort privilege drop and host-RAM cgroup. Records what was actually applied."""
+    if run_as and os.geteuid() == 0 and shutil.which("setpriv") and _user_exists(run_as):
         cmd = ["setpriv", "--reuid", run_as, "--regid", run_as, "--init-groups", "--"] + cmd
         notes.append(f"run_as: {run_as}")
     else:
         notes.append("run_as: current user")
+    if mem_limit and _systemd_run_works():
+        cmd = ["systemd-run", "--scope", "--quiet", "-p", f"MemoryMax={mem_limit}",
+               "-p", "MemorySwapMax=0", "--"] + cmd
+        notes.append("host_ram_limit: systemd-run cgroup")
+    else:
+        notes.append("host_ram_limit: NOT enforced (needs root and a running systemd)")
     return cmd
 
 

@@ -24,6 +24,7 @@ SUBMISSION_DIR = os.path.join(WORKSPACE, "submission")
 PUBLIC_SALT = "public-harness"
 
 sys.path.insert(0, TESTS_DIR)
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")  # match the judge's child env
 import torch  # noqa: E402
 
 from common import (Case, compare_outputs, derive_seed, ignored_rows, make_inputs)  # noqa: E402
