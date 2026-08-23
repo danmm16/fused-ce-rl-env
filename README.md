@@ -8,12 +8,29 @@ The full design write-up (why the environment is interesting, the prompt, the ju
 
 ## Verification status
 
-Be explicit about this before relying on the repo:
+Validated end to end on 2026-08-23 on an NVIDIA A100-SXM4-80GB (RunPod, PyTorch 2.13.0,
+CUDA 13, Triton 3.7.1), at commit 691e82a:
 
-- **Verified in a CPU-only sandbox without torch:** the torch-free logic tests in `scripts/test_logic.py` (scoring, ceiling fallback, static import gate, seed derivation, case invariants) and syntax checks of every file.
-- **Written carefully but not yet executed:** everything that needs torch (`common.py`, `reference.py`, `check.py`, the chunked float64 reference, the precompute script, the runner, the judge pipeline) and everything that needs a GPU (the Triton kernels in `judge/references/fused_triton.py`, NVML monitoring, the cgroup/privilege wrappers, the timing protocol).
+- Torch-free logic tests and the full CPU pipeline (all gates except memory and timing) pass
+  on CPU-only machines.
+- Full GPU validation (`scripts/validate_references_gpu.sh`): the chunked PyTorch reference
+  passes every gate with score 0.5 (large-case driver peak 6.59 GiB against the 8 GiB cap);
+  the fused Triton reference passes with score 0.999 (peak 6.02 GiB, 0.64 s per
+  forward+backward versus 0.92 s chunked, so it is the score ceiling); submission_naive
+  fails the memory gate at 55.65 GiB with otherwise correct values; submission_bf16_logits
+  fails correctness on the bfloat16 cases (up to 108x over the loss tolerance) while
+  passing the float32 cases.
+- Observed margins on the hidden suite: worst loss error 11 percent of its tolerance, worst
+  gradient error 3.8e-3 against the 1e-2 limit. The references timed as submissions land
+  within 0.2 percent of themselves timed as references, so the timing protocol's noise
+  floor is well below score granularity.
+- Not exercised: the CUDA MPS hard memory limit (a deployment setting), the setpriv and
+  systemd-run isolation paths (skipped and recorded in the launch notes when the host
+  lacks the user or a running systemd), and the Docker image builds.
 
-Run `scripts/smoke_cpu.sh` on any machine with torch, then `scripts/validate_references_gpu.sh` on a GPU box, before using the judge for training. The judge is designed to fail closed: if the fused reference does not run, the speed ceiling falls back to half the chunked reference's time; if driver-level monitoring is unavailable, that is recorded in the result as a warning rather than silently passing.
+The judge fails closed: if the fused reference does not run, the speed ceiling falls back
+to half the chunked reference's time; if driver-level monitoring is unavailable, that is
+recorded as a warning in the result rather than silently passing.
 
 ## Layout
 

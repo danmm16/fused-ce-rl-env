@@ -24,7 +24,7 @@ SUBMISSION_DIR = os.path.join(WORKSPACE, "submission")
 PUBLIC_SALT = "public-harness"
 
 sys.path.insert(0, TESTS_DIR)
-os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")  # match the judge's child env
+os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"  # match the judge's child env
 import torch  # noqa: E402
 
 from common import (Case, compare_outputs, derive_seed, ignored_rows, make_inputs)  # noqa: E402
@@ -147,6 +147,8 @@ def large_probe(fn, device: str) -> None:
     print(f"  warm-up call: {time.perf_counter() - t0:.2f} s, loss={loss.item():.6f}, "
           f"finite grads: {bool(torch.isfinite(hidden.grad).all()) and bool(torch.isfinite(weight.grad).all())}")
 
+    torch.cuda.empty_cache()
+    torch.cuda.reset_peak_memory_stats()
     times = []
     with _NvmlSampler() as samp:
         for _ in range(3):
