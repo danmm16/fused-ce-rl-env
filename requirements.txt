@@ -1,0 +1,8 @@
+# Agent image and judge image share these. Pin to the versions used when calibrating.
+torch>=2.4
+triton>=3.0
+numpy
+pytest
+# judge side only
+pynvml
+psutil
