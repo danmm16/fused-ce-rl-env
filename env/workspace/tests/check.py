@@ -44,6 +44,7 @@ MEMORY_CAP_BYTES = 8 * 1024 ** 3
 
 
 def load_submission(submission_dir: str):
+    submission_dir = os.path.abspath(submission_dir)
     if submission_dir not in sys.path:
         sys.path.insert(0, submission_dir)
     os.chdir(submission_dir)

@@ -153,7 +153,10 @@ def launch(cmd: list, env: dict, cwd: str, timeout: float, mem_limit: int | None
     try:
         os.killpg(proc.pid, signal.SIGKILL)   # descendants die with the child, always
     except Exception:
-        pass
+        try:
+            proc.kill()                       # last resort if killpg is unavailable
+        except Exception:
+            pass
     proc.wait()
     t_out.join(timeout=5)
     t_err.join(timeout=5)
@@ -261,7 +264,10 @@ def correctness_suite(args, workdir: str, monitor: GpuMonitor | None, result: di
         ok = True
         if res.timed_out or res.returncode != 0 or res.report is None or not res.report.get("ok"):
             ok = False
-            entry["error"] = (res.report or {}).get("error") or res.stderr_tail[-2000:] or "child failed"
+            if res.timed_out:
+                entry["error"] = f"timed out after {case_timeout(case)} s"
+            else:
+                entry["error"] = (res.report or {}).get("error") or res.stderr_tail[-2000:] or "child failed"
         else:
             if not fingerprints_match(res.report.get("fingerprint", []), ref["fingerprint"]):
                 result["judge_errors"].append(f"input fingerprint mismatch on {case.name}: generator drift, not a submission error")
